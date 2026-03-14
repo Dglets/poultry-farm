@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports | Poultry Farm Manager</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo"><span>🐔</span> FarmManager</div>
+    <small>Poultry Management System</small>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+    <a href="batches.html" class="nav-item"><span class="icon">🗂️</span> Batches</a>
+    <div class="nav-section">Records</div>
+    <a href="records.html" class="nav-item"><span class="icon">📋</span> Daily Records</a>
+    <a href="expenses.html" class="nav-item"><span class="icon">💸</span> Expenses</a>
+    <a href="sales.html" class="nav-item"><span class="icon">🛒</span> Sales</a>
+    <div class="nav-section">Analysis</div>
+    <a href="reports.html" class="nav-item active"><span class="icon">📈</span> Reports</a>
+  </nav>
+  <div class="sidebar-footer">© 2024 Poultry Farm Manager</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h1>📈 Batch Reports</h1>
+    <div class="topbar-right">
+      <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ Print Report</button>
+    </div>
+  </div>
+
+  <div class="page-content">
+
+    <!-- BATCH SELECTOR -->
+    <div class="card">
+      <div class="card-body" style="padding:14px 20px;">
+        <div class="flex gap-2" style="align-items:center;flex-wrap:wrap;">
+          <label style="font-weight:600;white-space:nowrap;">Select Batch:</label>
+          <select id="batch-select" style="min-width:260px;" onchange="loadReport()">
+            <option value="">-- Select a Batch --</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="report-content" class="hidden">
+
+      <!-- BATCH INFO -->
+      <div class="card">
+        <div class="card-header">
+          <h2 id="report-batch-name">Batch Report</h2>
+          <span id="report-status-pill"></span>
+        </div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;" id="batch-info-grid"></div>
+        </div>
+      </div>
+
+      <!-- PROFIT / LOSS SUMMARY -->
+      <div class="report-summary" id="profit-summary"></div>
+
+      <!-- KEY METRICS -->
+      <div class="stats-grid" id="key-metrics"></div>
+
+      <!-- EXPENSE BREAKDOWN CHART -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>💸 Expense Breakdown</h3>
+          <div class="chart-wrap"><canvas id="chart-expenses"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>📊 Revenue vs Cost</h3>
+          <div class="chart-wrap"><canvas id="chart-rev-cost"></canvas></div>
+        </div>
+      </div>
+
+      <!-- EXPENSE DETAILS -->
+      <div class="card">
+        <div class="card-header"><h2>Expense Details</h2></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Type</th><th>Amount</th><th>Description</th></tr>
+              </thead>
+              <tbody id="expense-details-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SALES DETAILS -->
+      <div class="card">
+        <div class="card-header"><h2>Sales Details</h2></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Birds Sold</th><th>Price/Bird</th><th>Revenue</th><th>Notes</th></tr>
+              </thead>
+              <tbody id="sales-details-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div id="no-report" class="empty-state">
+      <div class="empty-icon">📈</div>
+      <p>Select a batch above to generate its report.</p>
+    </div>
+
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  const TYPE_ICONS = { feed: '🌾', drugs: '💊', labor: '👷', utilities: '⚡', others: '📦' };
+  let expChart, revChart;
+
+  async function init() {
+    const batches = await api.get('/api/batches');
+    const sel = document.getElementById('batch-select');
+    sel.innerHTML += batches.map(b => `<option value="${b.id}">${b.name} (${b.status})</option>`).join('');
+
+    // Check URL param
+    const params = new URLSearchParams(location.search);
+    const batchId = params.get('batch');
+    if (batchId) {
+      sel.value = batchId;
+      loadReport();
+    }
+  }
+
+  async function loadReport() {
+    const batchId = document.getElementById('batch-select').value;
+    if (!batchId) {
+      document.getElementById('report-content').classList.add('hidden');
+      document.getElementById('no-report').style.display = 'block';
+      return;
+    }
+
+    try {
+      const r = await api.get(`/api/reports/batch/${batchId}`);
+      document.getElementById('report-content').classList.remove('hidden');
+      document.getElementById('no-report').style.display = 'none';
+
+      // Batch info
+      document.getElementById('report-batch-name').textContent = r.batch.name;
+      document.getElementById('report-status-pill').innerHTML =
+        `<span class="pill pill-${r.batch.status}">${r.batch.status}</span>`;
+
+      document.getElementById('batch-info-grid').innerHTML = `
+        <div><div class="stat-label">Breed</div><div class="fw-bold">${r.batch.breed}</div></div>
+        <div><div class="stat-label">Start Date</div><div class="fw-bold">${fmtDate(r.batch.start_date)}</div></div>
+        <div><div class="stat-label">Chicks Purchased</div><div class="fw-bold">${fmt(r.batch.chicks_count)}</div></div>
+        <div><div class="stat-label">Cost of Chicks</div><div class="fw-bold">${fmtMoney(r.batch.chick_cost)}</div></div>
+        <div><div class="stat-label">Total Feed Used</div><div class="fw-bold">${r.totalFeed} kg</div></div>
+        <div><div class="stat-label">Total Mortality</div><div class="fw-bold text-loss">${fmt(r.totalMortality)} birds</div></div>`;
+
+      // Profit summary blocks
+      const isProfit = r.profit >= 0;
+      document.getElementById('profit-summary').innerHTML = `
+        <div class="report-block">
+          <div class="rb-label">Total Cost</div>
+          <div class="rb-value">${fmtMoney(r.totalExpenses)}</div>
+        </div>
+        <div class="report-block">
+          <div class="rb-label">Total Revenue</div>
+          <div class="rb-value">${fmtMoney(r.totalRevenue)}</div>
+        </div>
+        <div class="report-block ${isProfit ? 'profit-block' : 'loss-block'}">
+          <div class="rb-label">${isProfit ? '✅ Net Profit' : '❌ Net Loss'}</div>
+          <div class="rb-value">${fmtMoney(Math.abs(r.profit))}</div>
+        </div>`;
+
+      // Key metrics
+      document.getElementById('key-metrics').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">Birds Sold</div>
+          <div class="stat-value">${fmt(r.totalBirdsSold)}</div>
+        </div>
+        <div class="stat-card danger">
+          <div class="stat-label">Mortality Rate</div>
+          <div class="stat-value danger">${r.mortalityPct}%</div>
+        </div>
+        <div class="stat-card info">
+          <div class="stat-label">Cost Per Bird</div>
+          <div class="stat-value info">${fmtMoney(r.costPerBird)}</div>
+        </div>
+        <div class="stat-card ${isProfit ? 'profit' : 'loss'}">
+          <div class="stat-label">Profit Per Bird</div>
+          <div class="stat-value ${isProfit ? 'profit' : 'loss'}">${fmtMoney(Math.abs(r.profitPerBird))}</div>
+          <div class="stat-sub">${isProfit ? 'per bird sold' : 'loss per bird'}</div>
+        </div>`;
+
+      // Expense breakdown chart
+      const expLabels = r.expensesByType.map(e => `${TYPE_ICONS[e.type] || ''} ${e.type}`);
+      const expData = r.expensesByType.map(e => e.total);
+      const colors = ['#4caf50','#ef5350','#ff8f00','#7b1fa2','#0277bd'];
+      if (expChart) expChart.destroy();
+      expChart = new Chart(document.getElementById('chart-expenses'), {
+        type: 'doughnut',
+        data: {
+          labels: expLabels,
+          datasets: [{ data: expData, backgroundColor: colors, borderWidth: 2 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+        }
+      });
+
+      // Revenue vs Cost bar chart
+      if (revChart) revChart.destroy();
+      revChart = new Chart(document.getElementById('chart-rev-cost'), {
+        type: 'bar',
+        data: {
+          labels: ['Total Cost', 'Total Revenue', isProfit ? 'Profit' : 'Loss'],
+          datasets: [{
+            data: [r.totalExpenses, r.totalRevenue, Math.abs(r.profit)],
+            backgroundColor: ['#ef535066', '#4caf5066', isProfit ? '#4caf5066' : '#ef535066'],
+            borderColor: ['#ef5350', '#4caf50', isProfit ? '#4caf50' : '#ef5350'],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      // Expense details table
+      const TYPE_ICON = e => TYPE_ICONS[e] || '📦';
+      document.getElementById('expense-details-body').innerHTML = r.expenseRecords.length
+        ? r.expenseRecords.map(e => `
+            <tr>
+              <td>${fmtDate(e.date)}</td>
+              <td><span class="pill pill-${e.type}">${TYPE_ICON(e.type)} ${e.type}</span></td>
+              <td class="fw-bold">${fmtMoney(e.amount)}</td>
+              <td>${e.description || '<span class="text-muted">—</span>'}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="4" class="text-center text-muted">No expenses recorded.</td></tr>';
+
+      // Sales details table
+      document.getElementById('sales-details-body').innerHTML = r.salesRecords.length
+        ? r.salesRecords.map(s => `
+            <tr>
+              <td>${fmtDate(s.date)}</td>
+              <td class="fw-bold">${fmt(s.birds_sold)}</td>
+              <td>${fmtMoney(s.price_per_bird)}</td>
+              <td class="fw-bold text-profit">${fmtMoney(s.total_revenue)}</td>
+              <td>${s.notes || '<span class="text-muted">—</span>'}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" class="text-center text-muted">No sales recorded.</td></tr>';
+
+    } catch (e) {
+      toast('Failed to load report: ' + e.message, 'error');
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

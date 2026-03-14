@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Batches | Poultry Farm Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo"><span>🐔</span> FarmManager</div>
+    <small>Poultry Management System</small>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+    <a href="batches.html" class="nav-item active"><span class="icon">🗂️</span> Batches</a>
+    <div class="nav-section">Records</div>
+    <a href="records.html" class="nav-item"><span class="icon">📋</span> Daily Records</a>
+    <a href="expenses.html" class="nav-item"><span class="icon">💸</span> Expenses</a>
+    <a href="sales.html" class="nav-item"><span class="icon">🛒</span> Sales</a>
+    <div class="nav-section">Analysis</div>
+    <a href="reports.html" class="nav-item"><span class="icon">📈</span> Reports</a>
+  </nav>
+  <div class="sidebar-footer">© 2024 Poultry Farm Manager</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h1>🗂️ Batch Management</h1>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="openModal('modal-batch')">+ New Batch</button>
+    </div>
+  </div>
+
+  <div class="page-content">
+    <div id="msg"></div>
+
+    <!-- TABS -->
+    <div data-tabs>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="active">Active Batches</button>
+        <button class="tab-btn" data-tab="history">Batch History</button>
+      </div>
+
+      <!-- Active Batches -->
+      <div class="tab-panel active" data-panel="active">
+        <div class="card">
+          <div class="card-header"><h2>Active Batches</h2></div>
+          <div class="card-body">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Batch Name</th><th>Breed</th><th>Chicks</th>
+                    <th>Chick Cost</th><th>Start Date</th><th>Status</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="active-batches-body">
+                  <tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="tab-panel" data-panel="history">
+        <div class="card">
+          <div class="card-header"><h2>All Batches</h2></div>
+          <div class="card-body">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Batch Name</th><th>Breed</th><th>Chicks</th>
+                    <th>Chick Cost</th><th>Start Date</th><th>Status</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="all-batches-body">
+                  <tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NEW BATCH MODAL -->
+<div class="modal-overlay" id="modal-batch">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🐣 Create New Batch</h3>
+      <button class="modal-close" onclick="closeModal('modal-batch')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-batch">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Batch Name *</label>
+            <input type="text" name="name" placeholder="e.g. Batch C - June 2024" required>
+          </div>
+          <div class="form-group">
+            <label>Breed Type *</label>
+            <select name="breed" required>
+              <option value="">-- Select Breed --</option>
+              <option value="Broiler">Broiler</option>
+              <option value="Layer">Layer</option>
+              <option value="Cockerel">Cockerel</option>
+              <option value="Turkey">Turkey</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Number of Chicks *</label>
+            <input type="number" name="chicks_count" min="1" placeholder="e.g. 500" required>
+          </div>
+          <div class="form-group">
+            <label>Cost of Chicks (₦) *</label>
+            <input type="number" name="chick_cost" min="0" step="0.01" placeholder="e.g. 150000" required>
+          </div>
+          <div class="form-group">
+            <label>Start Date *</label>
+            <input type="date" name="start_date" required>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Create Batch</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-batch')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  function batchRow(b, showClose = false) {
+    return `<tr>
+      <td class="fw-bold">${b.name}</td>
+      <td>${b.breed}</td>
+      <td>${fmt(b.chicks_count)}</td>
+      <td>${fmtMoney(b.chick_cost)}</td>
+      <td>${fmtDate(b.start_date)}</td>
+      <td><span class="pill pill-${b.status}">${b.status}</span></td>
+      <td>
+        <div class="td-actions">
+          <a href="reports.html?batch=${b.id}" class="btn btn-outline btn-sm">📈 Report</a>
+          ${showClose && b.status === 'active' ? `<button class="btn btn-accent btn-sm" onclick="closeBatch(${b.id})">🔒 Close</button>` : ''}
+          <button class="btn btn-danger btn-sm" onclick="deleteBatch(${b.id})">🗑️</button>
+        </div>
+      </td>
+    </tr>`;
+  }
+
+  async function loadBatches() {
+    try {
+      const all = await api.get('/api/batches');
+      const active = all.filter(b => b.status === 'active');
+      const tbody1 = document.getElementById('active-batches-body');
+      const tbody2 = document.getElementById('all-batches-body');
+
+      tbody1.innerHTML = active.length
+        ? active.map(b => batchRow(b, true)).join('')
+        : '<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🐣</div><p>No active batches. Create one to get started.</p></div></td></tr>';
+
+      tbody2.innerHTML = all.length
+        ? all.map(b => batchRow(b, true)).join('')
+        : '<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📭</div><p>No batches found.</p></div></td></tr>';
+    } catch (e) {
+      toast('Failed to load batches: ' + e.message, 'error');
+    }
+  }
+
+  async function closeBatch(id) {
+    if (!confirm('Close this batch? This marks it as completed.')) return;
+    try {
+      await api.put(`/api/batches/${id}/close`);
+      toast('Batch closed successfully');
+      loadBatches();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function deleteBatch(id) {
+    if (!confirm('Delete this batch and ALL its records? This cannot be undone.')) return;
+    try {
+      await api.del(`/api/batches/${id}`);
+      toast('Batch deleted');
+      loadBatches();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  document.getElementById('form-batch').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const data = Object.fromEntries(fd.entries());
+    try {
+      await api.post('/api/batches', data);
+      toast('Batch created successfully! 🐣');
+      closeModal('modal-batch');
+      e.target.reset();
+      loadBatches();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  loadBatches();
+</script>
+</body>
+</html>

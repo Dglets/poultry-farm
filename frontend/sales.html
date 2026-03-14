@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales | Poultry Farm Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo"><span>🐔</span> FarmManager</div>
+    <small>Poultry Management System</small>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+    <a href="batches.html" class="nav-item"><span class="icon">🗂️</span> Batches</a>
+    <div class="nav-section">Records</div>
+    <a href="records.html" class="nav-item"><span class="icon">📋</span> Daily Records</a>
+    <a href="expenses.html" class="nav-item"><span class="icon">💸</span> Expenses</a>
+    <a href="sales.html" class="nav-item active"><span class="icon">🛒</span> Sales</a>
+    <div class="nav-section">Analysis</div>
+    <a href="reports.html" class="nav-item"><span class="icon">📈</span> Reports</a>
+  </nav>
+  <div class="sidebar-footer">© 2024 Poultry Farm Manager</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h1>🛒 Sales Recording</h1>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="openModal('modal-sale')">+ Record Sale</button>
+    </div>
+  </div>
+
+  <div class="page-content">
+
+    <!-- BATCH FILTER -->
+    <div class="card">
+      <div class="card-body" style="padding:14px 20px;">
+        <div class="flex gap-2" style="align-items:center;flex-wrap:wrap;">
+          <label style="font-weight:600;white-space:nowrap;">Select Batch:</label>
+          <select id="batch-filter" style="min-width:240px;" onchange="loadSales()">
+            <option value="">-- Select a Batch --</option>
+          </select>
+          <div id="sales-totals" class="flex gap-2" style="flex-wrap:wrap;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALES SUMMARY CARDS -->
+    <div class="stats-grid" id="sales-stats" style="display:none;">
+      <div class="stat-card accent">
+        <div class="stat-label">Total Birds Sold</div>
+        <div class="stat-value accent" id="stat-birds-sold">0</div>
+        <div class="stat-sub">This batch</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-label">Total Revenue</div>
+        <div class="stat-value accent" id="stat-total-rev">₦0</div>
+        <div class="stat-sub">From all sales</div>
+      </div>
+      <div class="stat-card info">
+        <div class="stat-label">Avg. Price / Bird</div>
+        <div class="stat-value info" id="stat-avg-price">₦0</div>
+        <div class="stat-sub">Average selling price</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Number of Sales</div>
+        <div class="stat-value" id="stat-sale-count">0</div>
+        <div class="stat-sub">Transactions</div>
+      </div>
+    </div>
+
+    <!-- SALES TABLE -->
+    <div class="card">
+      <div class="card-header"><h2>Sales Records</h2></div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Birds Sold</th>
+                <th>Price / Bird</th>
+                <th>Total Revenue</th>
+                <th>Notes</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sales-body">
+              <tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🛒</div><p>Select a batch to view sales.</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SALE MODAL -->
+<div class="modal-overlay" id="modal-sale">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🛒 Record Sale</h3>
+      <button class="modal-close" onclick="closeModal('modal-sale')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-sale">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Batch *</label>
+            <select name="batch_id" id="sale-batch-select" required>
+              <option value="">-- Select Batch --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" name="date" required>
+          </div>
+          <div class="form-group">
+            <label>Number of Birds Sold *</label>
+            <input type="number" name="birds_sold" id="birds-sold-input" min="1" placeholder="e.g. 100" required oninput="calcRevenue()">
+          </div>
+          <div class="form-group">
+            <label>Price Per Bird (₦) *</label>
+            <input type="number" name="price_per_bird" id="price-per-bird-input" min="0" step="0.01" placeholder="e.g. 2800" required oninput="calcRevenue()">
+          </div>
+          <div class="form-group full">
+            <label>Calculated Total Revenue</label>
+            <div id="calc-revenue" style="padding:10px 12px;background:var(--surface2);border-radius:var(--radius-sm);font-size:1.1rem;font-weight:700;color:var(--primary);">
+              ₦0.00
+            </div>
+          </div>
+          <div class="form-group full">
+            <label>Notes</label>
+            <textarea name="notes" placeholder="e.g. Live birds sold to market..."></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Sale</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-sale')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  function calcRevenue() {
+    const birds = parseFloat(document.getElementById('birds-sold-input').value) || 0;
+    const price = parseFloat(document.getElementById('price-per-bird-input').value) || 0;
+    document.getElementById('calc-revenue').textContent = fmtMoney(birds * price);
+  }
+
+  async function init() {
+    const batches = await api.get('/api/batches');
+    const opts = batches.map(b => `<option value="${b.id}">${b.name} (${b.status})</option>`).join('');
+    document.getElementById('batch-filter').innerHTML += opts;
+    document.getElementById('sale-batch-select').innerHTML += opts;
+
+    const active = batches.find(b => b.status === 'active');
+    if (active) {
+      document.getElementById('batch-filter').value = active.id;
+      loadSales();
+    }
+  }
+
+  async function loadSales() {
+    const batchId = document.getElementById('batch-filter').value;
+    const tbody = document.getElementById('sales-body');
+    const statsDiv = document.getElementById('sales-stats');
+
+    if (!batchId) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🛒</div><p>Select a batch to view sales.</p></div></td></tr>';
+      statsDiv.style.display = 'none';
+      return;
+    }
+
+    try {
+      const sales = await api.get(`/api/sales/batch/${batchId}`);
+
+      const totalBirds = sales.reduce((a, s) => a + s.birds_sold, 0);
+      const totalRev = sales.reduce((a, s) => a + s.total_revenue, 0);
+      const avgPrice = totalBirds > 0 ? totalRev / totalBirds : 0;
+
+      statsDiv.style.display = 'grid';
+      document.getElementById('stat-birds-sold').textContent = fmt(totalBirds);
+      document.getElementById('stat-total-rev').textContent = fmtMoney(totalRev);
+      document.getElementById('stat-avg-price').textContent = fmtMoney(avgPrice);
+      document.getElementById('stat-sale-count').textContent = sales.length;
+
+      if (!sales.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📭</div><p>No sales recorded for this batch.</p></div></td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = sales.map(s => `
+        <tr>
+          <td>${fmtDate(s.date)}</td>
+          <td class="fw-bold">${fmt(s.birds_sold)}</td>
+          <td>${fmtMoney(s.price_per_bird)}</td>
+          <td class="fw-bold text-profit">${fmtMoney(s.total_revenue)}</td>
+          <td style="max-width:180px;">${s.notes || '<span class="text-muted">—</span>'}</td>
+          <td>
+            <button class="btn btn-danger btn-sm btn-icon" onclick="deleteSale(${s.id})" title="Delete">🗑️</button>
+          </td>
+        </tr>`).join('');
+    } catch (e) {
+      toast('Failed to load sales: ' + e.message, 'error');
+    }
+  }
+
+  async function deleteSale(id) {
+    if (!confirm('Delete this sale record?')) return;
+    try {
+      await api.del(`/api/sales/${id}`);
+      toast('Sale deleted');
+      loadSales();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  document.getElementById('form-sale').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const data = Object.fromEntries(fd.entries());
+    try {
+      await api.post('/api/sales', data);
+      toast('Sale recorded! 🛒');
+      closeModal('modal-sale');
+      e.target.reset();
+      document.getElementById('calc-revenue').textContent = '₦0.00';
+      document.getElementById('batch-filter').value = data.batch_id;
+      loadSales();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  document.querySelector('[onclick="openModal(\'modal-sale\')"]').addEventListener('click', () => {
+    const d = document.querySelector('#form-sale [name="date"]');
+    if (!d.value) d.value = new Date().toISOString().split('T')[0];
+  });
+
+  init();
+</script>
+</body>
+</html>

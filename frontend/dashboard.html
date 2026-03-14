@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | Poultry Farm Manager</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo"><span>🐔</span> FarmManager</div>
+    <small>Poultry Management System</small>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <a href="dashboard.html" class="nav-item active"><span class="icon">📊</span> Dashboard</a>
+    <a href="batches.html" class="nav-item"><span class="icon">🗂️</span> Batches</a>
+    <div class="nav-section">Records</div>
+    <a href="records.html" class="nav-item"><span class="icon">📋</span> Daily Records</a>
+    <a href="expenses.html" class="nav-item"><span class="icon">💸</span> Expenses</a>
+    <a href="sales.html" class="nav-item"><span class="icon">🛒</span> Sales</a>
+    <div class="nav-section">Analysis</div>
+    <a href="reports.html" class="nav-item"><span class="icon">📈</span> Reports</a>
+  </nav>
+  <div class="sidebar-footer">© 2024 Poultry Farm Manager</div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <h1>📊 Dashboard</h1>
+    <div class="topbar-right">
+      <span id="active-batch-name" class="badge">Loading...</span>
+    </div>
+  </div>
+
+  <div class="page-content">
+    <div id="no-batch-alert" class="alert alert-warn hidden">
+      ⚠️ No active batch found. <a href="batches.html"><strong>Create a batch</strong></a> to get started.
+    </div>
+
+    <!-- STAT CARDS -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Birds</div>
+        <div class="stat-value" id="stat-total-birds">—</div>
+        <div class="stat-sub">In active batch</div>
+      </div>
+      <div class="stat-card info">
+        <div class="stat-label">Remaining Birds</div>
+        <div class="stat-value info" id="stat-remaining">—</div>
+        <div class="stat-sub">After mortality & sales</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-label">Birds Sold</div>
+        <div class="stat-value accent" id="stat-sold">—</div>
+        <div class="stat-sub">Total sold</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-label">Mortality</div>
+        <div class="stat-value danger" id="stat-mortality">—</div>
+        <div class="stat-sub">Total deaths</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Expenses</div>
+        <div class="stat-value" id="stat-expenses">—</div>
+        <div class="stat-sub">All costs incl. chicks</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-label">Total Revenue</div>
+        <div class="stat-value accent" id="stat-revenue">—</div>
+        <div class="stat-sub">From sales</div>
+      </div>
+      <div class="stat-card" id="profit-card">
+        <div class="stat-label">Profit / Loss</div>
+        <div class="stat-value" id="stat-profit">—</div>
+        <div class="stat-sub" id="stat-profit-sub">Current batch</div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>🦠 Mortality Trend</h3>
+        <div class="chart-wrap"><canvas id="chart-mortality"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>🌾 Feed Usage (kg)</h3>
+        <div class="chart-wrap"><canvas id="chart-feed"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>💰 Sales Revenue</h3>
+        <div class="chart-wrap"><canvas id="chart-sales"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ACTIVE BATCH INFO -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Active Batch Details</h2>
+        <a href="batches.html" class="btn btn-outline btn-sm">Manage Batches</a>
+      </div>
+      <div class="card-body" id="active-batch-info">
+        <p class="text-muted">No active batch.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  let charts = {};
+
+  function makeChart(id, type, labels, data, label, color) {
+    const ctx = document.getElementById(id);
+    if (!ctx) return;
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(ctx, {
+      type,
+      data: {
+        labels,
+        datasets: [{
+          label,
+          data,
+          backgroundColor: color + '33',
+          borderColor: color,
+          borderWidth: 2,
+          fill: type === 'line',
+          tension: 0.4,
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#e8f5e9' } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  async function loadDashboard() {
+    try {
+      const d = await api.get('/api/dashboard');
+
+      if (!d.activeBatch) {
+        document.getElementById('no-batch-alert').classList.remove('hidden');
+        document.getElementById('active-batch-name').textContent = 'No Active Batch';
+        document.getElementById('active-batch-info').innerHTML = '<p class="text-muted">Create a batch to start tracking.</p>';
+        ['stat-total-birds','stat-remaining','stat-sold','stat-mortality','stat-expenses','stat-revenue','stat-profit']
+          .forEach(id => document.getElementById(id).textContent = '0');
+        return;
+      }
+
+      document.getElementById('active-batch-name').textContent = d.activeBatch.name;
+
+      document.getElementById('stat-total-birds').textContent = fmt(d.totalBirds);
+      document.getElementById('stat-remaining').textContent = fmt(d.remainingBirds);
+      document.getElementById('stat-sold').textContent = fmt(d.totalSoldBirds);
+      document.getElementById('stat-mortality').textContent = fmt(d.totalMortality);
+      document.getElementById('stat-expenses').textContent = fmtMoney(d.totalExpenses);
+      document.getElementById('stat-revenue').textContent = fmtMoney(d.totalRevenue);
+
+      const profitEl = document.getElementById('stat-profit');
+      const profitCard = document.getElementById('profit-card');
+      profitEl.textContent = fmtMoney(Math.abs(d.profit));
+      if (d.profit >= 0) {
+        profitEl.className = 'stat-value profit';
+        profitCard.className = 'stat-card profit';
+        document.getElementById('stat-profit-sub').textContent = '✅ Profit';
+      } else {
+        profitEl.className = 'stat-value loss';
+        profitCard.className = 'stat-card loss';
+        document.getElementById('stat-profit-sub').textContent = '❌ Loss';
+      }
+
+      // Active batch info table
+      const b = d.activeBatch;
+      document.getElementById('active-batch-info').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;">
+          <div><div class="stat-label">Batch Name</div><div class="fw-bold">${b.name}</div></div>
+          <div><div class="stat-label">Breed</div><div class="fw-bold">${b.breed}</div></div>
+          <div><div class="stat-label">Start Date</div><div class="fw-bold">${fmtDate(b.start_date)}</div></div>
+          <div><div class="stat-label">Chicks Purchased</div><div class="fw-bold">${fmt(b.chicks_count)}</div></div>
+          <div><div class="stat-label">Cost of Chicks</div><div class="fw-bold">${fmtMoney(b.chick_cost)}</div></div>
+          <div><div class="stat-label">Status</div><span class="pill pill-active">Active</span></div>
+        </div>`;
+
+      // Charts
+      const mLabels = d.charts.mortalityTrend.map(r => fmtDate(r.date));
+      const mData = d.charts.mortalityTrend.map(r => r.mortality);
+      makeChart('chart-mortality', 'line', mLabels, mData, 'Mortality', '#ef5350');
+
+      const fLabels = d.charts.feedTrend.map(r => fmtDate(r.date));
+      const fData = d.charts.feedTrend.map(r => r.feed_used);
+      makeChart('chart-feed', 'bar', fLabels, fData, 'Feed (kg)', '#4caf50');
+
+      const sLabels = d.charts.salesTrend.map(r => fmtDate(r.date));
+      const sData = d.charts.salesTrend.map(r => r.total_revenue);
+      makeChart('chart-sales', 'bar', sLabels, sData, 'Revenue', '#ff8f00');
+
+    } catch (e) {
+      toast('Failed to load dashboard: ' + e.message, 'error');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

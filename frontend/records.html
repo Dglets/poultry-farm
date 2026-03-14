@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Records | Poultry Farm Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo"><span>🐔</span> FarmManager</div>
+    <small>Poultry Management System</small>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <a href="dashboard.html" class="nav-item"><span class="icon">📊</span> Dashboard</a>
+    <a href="batches.html" class="nav-item"><span class="icon">🗂️</span> Batches</a>
+    <div class="nav-section">Records</div>
+    <a href="records.html" class="nav-item active"><span class="icon">📋</span> Daily Records</a>
+    <a href="expenses.html" class="nav-item"><span class="icon">💸</span> Expenses</a>
+    <a href="sales.html" class="nav-item"><span class="icon">🛒</span> Sales</a>
+    <div class="nav-section">Analysis</div>
+    <a href="reports.html" class="nav-item"><span class="icon">📈</span> Reports</a>
+  </nav>
+  <div class="sidebar-footer">© 2024 Poultry Farm Manager</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h1>📋 Daily Farm Records</h1>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="openModal('modal-record')">+ Add Record</button>
+    </div>
+  </div>
+
+  <div class="page-content">
+
+    <!-- BATCH FILTER -->
+    <div class="card">
+      <div class="card-body" style="padding:14px 20px;">
+        <div class="flex gap-2" style="align-items:center;flex-wrap:wrap;">
+          <label style="font-weight:600;white-space:nowrap;">Select Batch:</label>
+          <select id="batch-filter" style="min-width:240px;" onchange="loadRecords()">
+            <option value="">-- Select a Batch --</option>
+          </select>
+          <div id="batch-stats" class="flex gap-2" style="flex-wrap:wrap;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECORDS TABLE -->
+    <div class="card">
+      <div class="card-header"><h2>Daily Records</h2></div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Feed Used (kg)</th>
+                <th>Mortality</th>
+                <th>Remaining Birds</th>
+                <th>Medication</th>
+                <th>Daily Expense</th>
+                <th>Notes</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="records-body">
+              <tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📋</div><p>Select a batch to view records.</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD RECORD MODAL -->
+<div class="modal-overlay" id="modal-record">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📋 Add Daily Record</h3>
+      <button class="modal-close" onclick="closeModal('modal-record')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-record">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Batch *</label>
+            <select name="batch_id" id="record-batch-select" required onchange="loadBatchInfo(this.value)">
+              <option value="">-- Select Batch --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" name="date" required>
+          </div>
+          <div class="form-group">
+            <label>Feed Used (kg)</label>
+            <input type="number" name="feed_used" min="0" step="0.1" placeholder="e.g. 25">
+          </div>
+          <div class="form-group">
+            <label>Mortality (birds died)</label>
+            <input type="number" name="mortality" min="0" placeholder="e.g. 2">
+          </div>
+          <div class="form-group">
+            <label>Medication / Vaccination</label>
+            <input type="text" name="medication" placeholder="e.g. Newcastle vaccine">
+          </div>
+          <div class="form-group">
+            <label>Daily Expense (₦)</label>
+            <input type="number" name="daily_expense" min="0" step="0.01" placeholder="e.g. 3000">
+          </div>
+          <div class="form-group full">
+            <label>Notes</label>
+            <textarea name="notes" placeholder="Any observations for the day..."></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Record</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-record')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  let batchData = {};
+
+  async function init() {
+    const batches = await api.get('/api/batches');
+    const filter = document.getElementById('batch-filter');
+    const modalSel = document.getElementById('record-batch-select');
+    const opts = batches.map(b => `<option value="${b.id}">${b.name} (${b.status})</option>`).join('');
+    filter.innerHTML += opts;
+    modalSel.innerHTML += opts;
+    batches.forEach(b => { batchData[b.id] = b; });
+
+    // Auto-select active batch
+    const active = batches.find(b => b.status === 'active');
+    if (active) {
+      filter.value = active.id;
+      loadRecords();
+    }
+  }
+
+  async function loadBatchInfo(batchId) {
+    // Pre-fill today's date
+    const dateInput = document.querySelector('#form-record [name="date"]');
+    if (!dateInput.value) dateInput.value = new Date().toISOString().split('T')[0];
+  }
+
+  async function loadRecords() {
+    const batchId = document.getElementById('batch-filter').value;
+    const tbody = document.getElementById('records-body');
+    if (!batchId) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📋</div><p>Select a batch to view records.</p></div></td></tr>';
+      document.getElementById('batch-stats').innerHTML = '';
+      return;
+    }
+
+    try {
+      const records = await api.get(`/api/records/batch/${batchId}`);
+      const batch = batchData[batchId];
+
+      // Calculate running totals
+      let totalMortality = 0;
+      records.slice().reverse().forEach(r => { totalMortality += r.mortality; });
+
+      // Show batch stats
+      const totalSold = await api.get(`/api/sales/batch/${batchId}`)
+        .then(s => s.reduce((a, b) => a + b.birds_sold, 0)).catch(() => 0);
+
+      if (batch) {
+        const remaining = batch.chicks_count - totalMortality - totalSold;
+        const mortalityRate = batch.chicks_count > 0
+          ? ((totalMortality / batch.chicks_count) * 100).toFixed(1) : 0;
+        document.getElementById('batch-stats').innerHTML = `
+          <span class="badge">🐔 ${fmt(batch.chicks_count)} chicks</span>
+          <span class="badge">✅ ${fmt(Math.max(0, remaining))} remaining</span>
+          <span class="badge danger">💀 ${fmt(totalMortality)} deaths (${mortalityRate}%)</span>`;
+      }
+
+      if (!records.length) {
+        tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📭</div><p>No records yet for this batch.</p></div></td></tr>';
+        return;
+      }
+
+      // Build running remaining count (oldest first)
+      const sorted = records.slice().reverse();
+      let runningMortality = 0;
+      const remainingMap = {};
+      sorted.forEach(r => {
+        runningMortality += r.mortality;
+        remainingMap[r.id] = (batch ? batch.chicks_count : 0) - runningMortality - totalSold;
+      });
+
+      tbody.innerHTML = records.map(r => `
+        <tr>
+          <td>${fmtDate(r.date)}</td>
+          <td>${r.feed_used} kg</td>
+          <td><span class="${r.mortality > 0 ? 'text-loss' : ''}">${r.mortality}</span></td>
+          <td>${fmt(Math.max(0, remainingMap[r.id] || 0))}</td>
+          <td>${r.medication || '<span class="text-muted">—</span>'}</td>
+          <td>${fmtMoney(r.daily_expense)}</td>
+          <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.notes || '<span class="text-muted">—</span>'}</td>
+          <td>
+            <button class="btn btn-danger btn-sm btn-icon" onclick="deleteRecord(${r.id})" title="Delete">🗑️</button>
+          </td>
+        </tr>`).join('');
+    } catch (e) {
+      toast('Failed to load records: ' + e.message, 'error');
+    }
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm('Delete this record?')) return;
+    try {
+      await api.del(`/api/records/${id}`);
+      toast('Record deleted');
+      loadRecords();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  document.getElementById('form-record').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const data = Object.fromEntries(fd.entries());
+    try {
+      await api.post('/api/records', data);
+      toast('Daily record saved! 📋');
+      closeModal('modal-record');
+      e.target.reset();
+      // Sync filter to match modal batch
+      document.getElementById('batch-filter').value = data.batch_id;
+      loadRecords();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+
+  // Set today's date on modal open
+  document.querySelector('[onclick="openModal(\'modal-record\')"]').addEventListener('click', () => {
+    const d = document.querySelector('#form-record [name="date"]');
+    if (!d.value) d.value = new Date().toISOString().split('T')[0];
+  });
+
+  init();
+</script>
+</body>
+</html>
