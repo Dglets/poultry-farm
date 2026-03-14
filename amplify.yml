@@ -1,0 +1,17 @@
+version: 1
+backend:
+  phases:
+    build:
+      commands:
+        - cd amplify/functions/api && npm install
+frontend:
+  phases:
+    build:
+      commands:
+        - echo "No frontend build step needed"
+  artifacts:
+    baseDirectory: frontend
+    files:
+      - "**/*"
+  cache:
+    paths: []

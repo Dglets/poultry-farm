@@ -1,12 +1,16 @@
+// ===== API BASE URL =====
+// Set window.API_BASE in a config script, or falls back to relative path (local dev)
+const API_BASE = window.API_BASE || '';
+
 // ===== API HELPER =====
 const api = {
   async get(url) {
-    const r = await fetch(url);
+    const r = await fetch(API_BASE + url);
     if (!r.ok) throw new Error((await r.json()).error || 'Request failed');
     return r.json();
   },
   async post(url, data) {
-    const r = await fetch(url, {
+    const r = await fetch(API_BASE + url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
@@ -15,12 +19,12 @@ const api = {
     return r.json();
   },
   async del(url) {
-    const r = await fetch(url, { method: 'DELETE' });
+    const r = await fetch(API_BASE + url, { method: 'DELETE' });
     if (!r.ok) throw new Error((await r.json()).error || 'Request failed');
     return r.json();
   },
   async put(url, data = {}) {
-    const r = await fetch(url, {
+    const r = await fetch(API_BASE + url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
